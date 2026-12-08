@@ -2,7 +2,8 @@
 #
 # Database Backup Script
 #
-# Dumps brookfield_prod and splitleague_prod, gzips them, uploads to Google
+# Dumps brookfield_prod, splitleague_prod, lmslocal_prod, nook_prod and pubweb
+# (the last three added 2026-12-08), gzips them, uploads to Google
 # Drive (brookfieldcomfort@gmail.com), then prunes both copies.
 #
 #   Local:  /apps/backups          -- 3 days
@@ -29,7 +30,7 @@ BACKUP_DIR="/apps/backups"
 REMOTE="bcgoogle:ServerBackups"
 LOCAL_RETENTION_DAYS=3
 REMOTE_RETENTION_DAYS=10
-DATABASES="brookfield_prod splitleague_prod"
+DATABASES="brookfield_prod splitleague_prod lmslocal_prod nook_prod pubweb"
 
 DATE=$(date +%Y-%m-%d)
 failures=0
