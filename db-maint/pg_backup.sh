@@ -4,7 +4,8 @@
 #
 # Dumps brookfield_prod, splitleague_prod, lmslocal_prod, nook_prod and pubweb
 # (the last three added 2026-12-08), gzips them, uploads to Google
-# Drive (brookfieldcomfort@gmail.com), then prunes both copies.
+# Drive (brookfieldcomfort@gmail.com), then prunes both copies. It also runs the
+# encrypted secrets backup (/root/server-rebuild/secrets-backup.sh, 2026-12-09).
 #
 #   Local:  /apps/backups          -- 3 days
 #   Drive:  bcgoogle:ServerBackups -- 10 days
@@ -90,6 +91,17 @@ for db in $DATABASES; do
     fi
 done
 
+# Server secrets (.env files, Drive and GitHub logins), encrypted to a key the owner holds
+# off this server; uploads only when something changed. The script and its notes live in
+# /root/server-rebuild (the private rebuild guide, not in git). Added 2026-12-09.
+SECRETS_BACKUP=/root/server-rebuild/secrets-backup.sh
+echo "Backing up server secrets (encrypted)..."
+if [ -x "$SECRETS_BACKUP" ]; then
+    "$SECRETS_BACKUP" || fail "secrets backup failed"
+else
+    fail "secrets backup script missing: $SECRETS_BACKUP"
+fi
+
 echo "Pruning local backups older than $LOCAL_RETENTION_DAYS days..."
 find "$BACKUP_DIR" -name "*backup_*.dump.gz" -mtime +"$LOCAL_RETENTION_DAYS" -delete \
     || fail "local prune failed"
@@ -106,7 +118,7 @@ if [ "$failures" -gt 0 ]; then
     exit 1
 fi
 
-report "OK: $DATABASES dumped and uploaded to Drive"
+report "OK: $DATABASES dumped and uploaded to Drive; secrets checked"
 
 echo "Backup complete for $DATE."
 echo "  Local: $BACKUP_DIR/*_$DATE.dump.gz ($LOCAL_RETENTION_DAYS days)"
