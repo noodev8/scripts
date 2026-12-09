@@ -5,7 +5,8 @@
 # Dumps brookfield_prod, splitleague_prod, lmslocal_prod, nook_prod and pubweb
 # (the last three added 2026-12-08), gzips them, uploads to Google
 # Drive (brookfieldcomfort@gmail.com), then prunes both copies. It also runs the
-# encrypted secrets backup (/root/server-rebuild/secrets-backup.sh, 2026-12-09).
+# encrypted secrets backup and the server config snapshot for the rebuild guide
+# (/root/server-rebuild: secrets-backup.sh, snapshot.sh; 2026-12-09).
 #
 #   Local:  /apps/backups          -- 3 days
 #   Drive:  bcgoogle:ServerBackups -- 10 days
@@ -102,6 +103,16 @@ else
     fail "secrets backup script missing: $SECRETS_BACKUP"
 fi
 
+# The rebuild guide's copy of the server's config (no secrets), synced to Drive
+# ServerBackups/server-rebuild. timeout: a stuck Drive call must not hold up the night.
+SNAPSHOT=/root/server-rebuild/snapshot.sh
+echo "Refreshing the server config snapshot..."
+if [ -f "$SNAPSHOT" ]; then
+    timeout 900 bash "$SNAPSHOT" >/dev/null || fail "server config snapshot failed"
+else
+    fail "server config snapshot script missing: $SNAPSHOT"
+fi
+
 echo "Pruning local backups older than $LOCAL_RETENTION_DAYS days..."
 find "$BACKUP_DIR" -name "*backup_*.dump.gz" -mtime +"$LOCAL_RETENTION_DAYS" -delete \
     || fail "local prune failed"
@@ -118,7 +129,7 @@ if [ "$failures" -gt 0 ]; then
     exit 1
 fi
 
-report "OK: $DATABASES dumped and uploaded to Drive; secrets checked"
+report "OK: $DATABASES dumped and uploaded to Drive; secrets + server snapshot checked"
 
 echo "Backup complete for $DATE."
 echo "  Local: $BACKUP_DIR/*_$DATE.dump.gz ($LOCAL_RETENTION_DAYS days)"
