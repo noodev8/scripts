@@ -37,6 +37,12 @@ and uploads to Google Drive (`ServerBackups`) via `rclone` under
 brookfieldcomfort@gmail.com.
 
 **Retention:** 3 days locally, 10 days on Drive. Both are pruned by the script.
+
+**pubweb media** (added 2026-12-18): `/apps/media/pubweb` (uploaded images and
+PDFs, see pubweb `docs/MEDIA.md`) is mirrored to `ServerBackups/media-pubweb` with
+`rclone sync`: one copy, only changes sent. Files deleted or replaced on the VPS go
+to `ServerBackups/media-pubweb-deleted/<date>/`, purged after 10 days. Restore with
+`rclone copy bcgoogle:ServerBackups/media-pubweb /apps/media/pubweb`.
 Drive was previously never pruned — it had accumulated every backup since 2025.
 
 **Every step is checked and the script exits non-zero if anything fails**, so

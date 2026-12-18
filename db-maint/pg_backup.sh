@@ -7,6 +7,8 @@
 # Drive (brookfieldcomfort@gmail.com), then prunes both copies. It also runs the
 # encrypted secrets backup and the server config snapshot for the rebuild guide
 # (/root/server-rebuild: secrets-backup.sh, snapshot.sh; 2026-12-09).
+# It also mirrors pubweb's uploaded media (/apps/media/pubweb) to Drive
+# ServerBackups/media-pubweb, keeping deleted files 10 days (2026-12-18).
 #
 #   Local:  /apps/backups          -- 3 days
 #   Drive:  bcgoogle:ServerBackups -- 10 days
@@ -92,6 +94,33 @@ for db in $DATABASES; do
     fi
 done
 
+# pubweb media (uploaded images and PDFs, /apps/media/pubweb; see pubweb docs/MEDIA.md).
+# Added 2026-12-18. ONE mirror copy on Drive, not a copy per night: `sync` sends only new or
+# changed files. Anything deleted or replaced on the VPS is moved on Drive into a dated
+# folder (media-pubweb-deleted/YYYY-MM-DD) instead of being lost, and those folders are
+# purged after REMOTE_RETENTION_DAYS. Pruned by folder NAME, not --min-age: a moved file
+# keeps its original upload time, so --min-age would delete it at once.
+# To restore: rclone copy bcgoogle:ServerBackups/media-pubweb /apps/media/pubweb
+MEDIA_DIR="/apps/media/pubweb"
+MEDIA_REMOTE="$REMOTE/media-pubweb"
+MEDIA_DELETED="$REMOTE/media-pubweb-deleted"
+echo "Backing up pubweb media..."
+if [ ! -d "$MEDIA_DIR" ]; then
+    # Missing folder = something is wrong; syncing it would empty the Drive copy.
+    fail "pubweb media folder missing: $MEDIA_DIR (Drive copy left untouched)"
+elif ! timeout 1800 rclone sync "$MEDIA_DIR" "$MEDIA_REMOTE" --backup-dir "$MEDIA_DELETED/$DATE"; then
+    fail "pubweb media sync to Drive failed"
+else
+    cutoff=$(date -d "-$REMOTE_RETENTION_DAYS days" +%Y-%m-%d)
+    for d in $(rclone lsf --dirs-only "$MEDIA_DELETED" 2>/dev/null); do
+        d="${d%/}"
+        [[ "$d" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || continue
+        if [[ "$d" < "$cutoff" ]]; then
+            rclone purge "$MEDIA_DELETED/$d" || fail "could not prune $MEDIA_DELETED/$d"
+        fi
+    done
+fi
+
 # Server secrets (.env files, Drive and GitHub logins), encrypted to a key the owner holds
 # off this server; uploads only when something changed. The script and its notes live in
 # /root/server-rebuild (the private rebuild guide, not in git). Added 2026-12-09.
@@ -129,7 +158,7 @@ if [ "$failures" -gt 0 ]; then
     exit 1
 fi
 
-report "OK: $DATABASES dumped and uploaded to Drive; secrets + server snapshot checked"
+report "OK: $DATABASES dumped and uploaded to Drive; pubweb media synced; secrets + server snapshot checked"
 
 echo "Backup complete for $DATE."
 echo "  Local: $BACKUP_DIR/*_$DATE.dump.gz ($LOCAL_RETENTION_DAYS days)"
